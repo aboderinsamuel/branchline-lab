@@ -1,0 +1,57 @@
+name: Library release
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Run six tests
+        run: python3 -m unittest -v
+      - name: Build dashboard
+        run: python3 build.py
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: site
+  deploy:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: library-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish site
+        id: publish
+        uses: actions/deploy-pages@v4
+      - name: Verify live release
+        env:
+          PAGE: ${{ steps.publish.outputs.page_url }}
+        run: |
+          for attempt in {1..12}; do
+            if curl -fsSL --max-time 12 "${PAGE}?check=${GITHUB_SHA}-$attempt" -o live.html &&
+               grep -Fq "<!-- release=${GITHUB_SHA} -->" live.html; then
+              echo "Live release confirmed: $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Could not verify the new live release"
+          exit 1
