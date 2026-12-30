@@ -1,5 +1,5 @@
 {
   "service": "Library Wi-Fi",
-  "status": "online",
-  "message": "All reading rooms have internet access."
+  "status": "maintenence",
+  "message": "Wi-Fi will pause at 6 pm for repairs."
 }
